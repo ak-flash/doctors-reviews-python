@@ -116,7 +116,7 @@ Cache::put($cacheKey, $response->json(), now()->addDays(7));
 
 ## Установка на Ubuntu-сервер
 
-Рекомендуемый способ — Docker Compose. Команды выполняются от пользователя с `sudo`.
+Рекомендуемый способ — Docker Compose и скрипт `docker/deploy.sh`. Нужен Docker с Linux-контейнерами (x86_64 или arm64) и плагин Compose с поддержкой `--wait-timeout`. Команды выполняются от пользователя с `sudo`.
 
 ### 1. Установить Docker
 
@@ -182,9 +182,31 @@ HTTPS_PROXY=http://user:password@proxy-host:proxy-port
 ### 4. Запустить API
 
 ```bash
-docker compose up -d --build --force-recreate --wait
-docker compose ps
+bash docker/deploy.sh
 curl http://127.0.0.1:9000/health
+```
+
+Если нет доступа к Docker, запускайте скрипт через `sudo bash docker/deploy.sh` и остальные Docker-команды через `sudo`.
+
+На Windows запускайте скрипт в Git Bash; Docker Desktop должен работать в режиме Linux-контейнеров.
+
+Скрипт использует `docker-compose.yml` и `.env` из корня проекта, даже если запущен из другого каталога. Он:
+
+1. Проверяет наличие `.env`, доступность Docker Engine и поддержку нужных параметров Compose. `.env` не создаётся автоматически и не включается в образ.
+2. Собирает стадию `runtime` компактного образа `doctors-reviews-web:latest`, обновляя базовый образ (`--pull`) и переиспользуя кэш слоёв.
+3. Запускает `tests/docker_smoke.py` в отдельном контейнере **без сети**: проверяет Linux-шрифты, браузер в режимах headless/virtual, парсеры и старт API. Ключи из `.env` этому контейнеру не передаются.
+4. Создаёт `data/` и `screenshots/` и назначает владельца этих двух каталогов UID/GID `10001:10001`, чтобы сервис мог писать в них от непривилегированного пользователя. Владельцы существующих файлов внутри не меняются.
+5. Пересоздаёт только сервис `web` из проверенного локального образа и ждёт успешного `/health` до 300 секунд. Для стартового прогрева источников в Compose предусмотрен `start_period: 180s`. При ошибке запуска выводит состояние контейнера и последние 100 строк логов.
+
+До завершения сборки и проверки образа текущий контейнер не останавливается. Скрипт не вызывает `docker compose down`, не удаляет данные, старые образы или кэш Docker. После неудачного запуска автоматического отката нет.
+
+Параметры скрипта:
+
+```bash
+bash docker/deploy.sh --no-cache          # полная пересборка без кэша слоёв
+bash docker/deploy.sh --wait-timeout 600  # увеличить ожидание готовности API
+bash docker/deploy.sh --skip-smoke        # пропустить проверку образа, но не /health
+bash docker/deploy.sh --help
 ```
 
 Логи:
@@ -220,7 +242,7 @@ docker image ls doctors-reviews-web
 docker image history doctors-reviews-web:latest
 ```
 
-После перехода на компактный образ проверьте доступ к источникам командой `check_access.py` выше. Проверка самого образа без интернета (запуск браузера в headless и virtual, разбор тестовых страниц и старт API):
+После перехода на компактный образ проверьте доступ к источникам командой `check_access.py` выше: проверка без сети не подтверждает доступ к реальным платформам. Скрипт деплоя автоматически проверяет сам образ без интернета (запуск браузера в headless и virtual, разбор тестовых страниц и старт API). Повторить эту проверку вручную:
 
 ```bash
 docker run --rm --init --network none --shm-size 256m \
@@ -234,7 +256,7 @@ docker run --rm --init --network none --shm-size 256m \
 ```bash
 cd /opt/doctors-reviews
 git pull
-docker compose up -d --build --force-recreate --wait
+bash docker/deploy.sh
 ```
 
 ### Остановка

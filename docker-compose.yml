@@ -2,9 +2,11 @@ name: doctors-reviews
 
 services:
   web:
+    image: doctors-reviews-web:latest
     build:
       context: .
       dockerfile: Dockerfile
+      target: runtime
     container_name: doctors-reviews-api
     init: true
     shm_size: "256mb"
@@ -24,5 +26,6 @@ services:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health')"]
       interval: 30s
       timeout: 5s
+      start_period: 180s
       retries: 3
     restart: unless-stopped
