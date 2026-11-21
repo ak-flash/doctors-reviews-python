@@ -33,7 +33,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Only Linux fonts are packaged: keep the generated fingerprint consistent.
-ENV BROWSER_OS=linux \
+ENV PORT=9000 \
+    BROWSER_OS=linux \
     PATH="/app/venv/bin:$PATH" \
     DISPLAY=:99
 
@@ -54,6 +55,6 @@ COPY --chown=appuser:appuser app ./app
 USER appuser
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD ["/app/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health')"]
+    CMD ["/app/venv/bin/python", "-c", "import urllib.request; from app.config import get_port; urllib.request.urlopen(f'http://127.0.0.1:{get_port()}/health', timeout=3)"]
 
 CMD ["sh", "-c", "Xvfb :99 -screen 0 1365x900x24 -nolisten tcp & sleep 1; exec /app/venv/bin/python /app/main.py"]

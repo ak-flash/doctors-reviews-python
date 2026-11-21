@@ -11,19 +11,20 @@ services:
     init: true
     shm_size: "256mb"
     ports:
-      - "9000:9000"
+      - "${PORT:-9000}:${PORT:-9000}"
     volumes:
       - ./data:/app/data
       - ./screenshots:/app/screenshots
     env_file:
       - .env
     environment:
+      - PORT=${PORT:-9000}
       - PYTHONUNBUFFERED=1
       - BROWSER_PROFILE_DIR=/tmp/doctors-reviews-browser
       - BROWSER_HEADLESS=true
       - BROWSER_OS=linux
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health')"]
+      test: ["CMD", "python3", "-c", "import urllib.request; from app.config import get_port; urllib.request.urlopen(f'http://127.0.0.1:{get_port()}/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       start_period: 180s

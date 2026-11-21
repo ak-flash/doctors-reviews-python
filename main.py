@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app.cache import AsyncTTLCache
+from app.config import get_port
 from app.limiter import FixedWindowRateLimiter
 from app import security
 from collectors.base import CollectorError, InvalidURLError, Platform, SourceBlockedError
@@ -22,6 +23,7 @@ from sentiment_service import check_batch_reviews_sentiment, check_review_sentim
 
 
 load_dotenv()
+PORT = get_port()
 STARTUP_WARMUP = os.getenv("STARTUP_WARMUP", "true").lower() in {"1", "true", "yes"}
 WARMUP_CHECKS = (
     (Platform.SBERZDOROVIE, os.getenv("TEST_URL", "https://ekb.docdoc.ru/doctor/Mozgalina_Irina")),
@@ -269,4 +271,4 @@ async def sentiment_route(request: Request):
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", reload=False, port=9000)
+    uvicorn.run("main:app", host="0.0.0.0", reload=False, port=PORT)

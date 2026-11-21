@@ -137,6 +137,8 @@ def test_compose_uses_compact_runtime():
     assert web["image"] == IMAGE
     assert web["build"]["target"] == "runtime"
     assert web["healthcheck"]["start_period"] == "180s"
+    assert web["ports"] == ["${PORT:-9000}:${PORT:-9000}"]
+    assert "PORT=${PORT:-9000}" in web["environment"]
 
 
 def test_deploy_checks_image_before_recreating_container(deployment):

@@ -17,6 +17,7 @@ cp .env.example .env
 Настройте `.env`, заменив ключи и модель своими:
 
 ```dotenv
+PORT=9000
 AI_API_URL=https://openrouter.ai/api/v1
 AI_API_KEY=your-provider-api-key
 AI_MODEL=provider/model-name
@@ -32,6 +33,8 @@ curl http://127.0.0.1:9000/health
 ```
 
 API: `http://127.0.0.1:9000`, Swagger: `/docs`. Если нет доступа к Docker, используйте `sudo`.
+
+Порт задаётся `PORT` в `.env` (1–65535, по умолчанию `9000`) для Python и Docker. Например, `PORT=9100` → `http://127.0.0.1:9100`. После изменения перезапустите сервис командой `bash docker/deploy.sh` (без Docker — `python main.py`).
 
 Компактный образ (~1,58 ГБ на Linux x86_64) уже содержит Camoufox. Скрипт проверяет браузер и API перед перезапуском, затем ждёт `/health` до 300 секунд. Данные в `data/` и `screenshots/` не удаляются; автоматического отката нет.
 
