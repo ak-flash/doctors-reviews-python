@@ -50,7 +50,28 @@ async def test_prodoctorov_parser(mock_client, monkeypatch):
     assert result.reviews[0].id == "r1"
     assert result.reviews[0].name == "Анна"
     assert result.reviews[0].message == "Внимательный врач"
+    assert result.reviews[0].date == "2025-01-02"
+    assert result.reviews[0].date_beauty == "2 января"
     assert result.reviews[0].rating == 50
+
+
+def test_prodoctorov_parser_supports_new_review_markup():
+    content = """
+    <title>Отзывы</title>
+    <article class="b-review-card">
+      <time itemprop="dateCreated" datetime="2025-02-03">3 февраля</time>
+      <div itemprop="reviewBody" id="review-2"></div>
+      <div class="b-review-card__comment">Хороший врач</div>
+      <meta itemprop="ratingValue" content="4.5">
+    </article>
+    """
+    from collectors.prodoctorov import parse_prodoctorov_page
+
+    review = parse_prodoctorov_page(content).reviews[0]
+    assert review.id == "review-2"
+    assert review.date == "2025-02-03"
+    assert review.date_beauty == "3 февраля"
+    assert review.rating == 45
 
 
 @pytest.mark.asyncio
