@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from collectors.base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, SourceHTTPError, normalize_rating, normalize_url
+from collectors.base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, SourceHTTPError, detect_platform, normalize_rating, normalize_url
 from collectors.http_client import HTTPClient
 from collectors.prodoctorov import ProdoctorovCollector
 from collectors.sberzdorovie import SberZdorovieCollector
@@ -18,6 +18,13 @@ async def noop_validator(url):
 @pytest.mark.parametrize(("value", "expected"), [("5", 50), ("4.5", 45), ({"value": 5}, 50), ({"value": 10, "label": "Отлично"}, 100), (None, 0)])
 def test_normalize_rating(value, expected):
     assert normalize_rating(value) == expected
+
+
+def test_detect_platform_from_url():
+    assert detect_platform("https://prodoctorov.ru/doctor/a") == Platform.PRODOCTOROV
+    assert detect_platform("https://ekb.docdoc.ru/doctor/a") == Platform.SBERZDOROVIE
+    with pytest.raises(Exception):
+        detect_platform("https://example.com/doctor/a")
 
 
 def test_normalize_url_whitelist():

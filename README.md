@@ -65,8 +65,11 @@ bash docker/deploy.sh
 Параметры `getReviews`:
 
 - `url` — ссылка на страницу врача.
-- `platform` — `sberzdorovie` или `prodoctorov`.
+- Платформа определяется автоматически по домену URL — параметр `platform` не нужен:
+  - `docdoc.ru` и его поддомены, `sberhealth.ru` и его поддомены — СберЗдоровье.
+  - `prodoctorov.ru` и его поддомены — ПроДокторов.
 - `all_reviews` — собрать все отзывы; по умолчанию `false`, максимум задаётся `MAX_RESULT_REVIEWS` (по умолчанию 200).
+- `raw` — вернуть исходный HTML страницы, полученный Camoufox, без парсинга; по умолчанию `false`. Например: `GET /api/v1/getReviews?url=https%3A%2F%2Fprodoctorov.ru%2Fdoctor%2Fa&raw=true`.
 
 Тело запроса `checkSentiment`: `{"review": "текст отзыва"}`.
 
