@@ -204,6 +204,14 @@ def test_invalid_options_do_not_contact_docker(deployment, args):
     assert not calls
 
 
+def test_non_git_directory_skips_pull(deployment):
+    _, run = deployment
+    result, calls = run()
+    assert result.returncode == 0
+    assert "не является Git-репозиторием" in result.stdout
+    assert calls
+
+
 @pytest.mark.parametrize("missing", [".env", "tests/docker_smoke.py"])
 def test_missing_files_do_not_contact_docker(deployment, missing):
     project, run = deployment
