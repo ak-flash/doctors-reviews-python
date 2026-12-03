@@ -136,6 +136,19 @@ async def test_api_blocked_source_returns_controlled_error(collector, platform, 
 
 
 @pytest.mark.asyncio
+async def test_api_raw_returns_page_html(collector):
+    collector.return_value = "<html><body>raw</body></html>"
+    transport = httpx.ASGITransport(app=main.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/getReviews", params={"url": PRO_URL, "raw": "true"})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert response.text == "<html><body>raw</body></html>"
+    collector.assert_awaited_once_with(PRO_URL, Platform.PRODOCTOROV, False, raw=True)
+
+
+@pytest.mark.asyncio
 async def test_api_returns_docdoc_reviews(collector):
     transport = httpx.ASGITransport(app=main.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
