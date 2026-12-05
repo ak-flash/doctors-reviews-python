@@ -223,7 +223,7 @@ class CamoufoxClient:
                         raise SourceBlockedError("Browser returned HTTP blocking page", status_code=status)
                     if status >= 400:
                         raise SourceHTTPError(f"Browser returned HTTP {status}", status_code=status)
-                    selector = '#__NEXT_DATA__' if platform == Platform.SBERZDOROVIE else '.b-review-card__comment'
+                    selector = '#__NEXT_DATA__' if platform == Platform.SBERZDOROVIE else '.b-review-card__comment, [data-qa="doctor_review_card"]'
                     try:
                         await page.wait_for_selector(selector, state="attached", timeout=min(self.timeout * 1000, 15000))
                     except Exception:

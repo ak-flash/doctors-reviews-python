@@ -15,7 +15,7 @@ async def noop_validator(url):
     return None
 
 
-@pytest.mark.parametrize(("value", "expected"), [("5", 50), ("4.5", 45), ({"value": 5}, 50), ({"value": 10, "label": "Отлично"}, 100), (None, 0)])
+@pytest.mark.parametrize(("value", "expected"), [("5", 100), ("4.5", 90), ({"value": 5}, 50), ({"value": 10, "label": "Отлично"}, 100), (None, 0)])
 def test_normalize_rating(value, expected):
     assert normalize_rating(value) == expected
 
@@ -50,7 +50,7 @@ async def test_prodoctorov_parser(mock_client, monkeypatch):
     assert result.reviews[0].id == "r1"
     assert result.reviews[0].name == "Анна"
     assert result.reviews[0].message == "Внимательный врач"
-    assert result.reviews[0].rating == 50
+    assert result.reviews[0].rating == 100
 
 
 @pytest.mark.asyncio

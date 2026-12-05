@@ -110,7 +110,8 @@ def normalize_rating(value: Any) -> int:
     except (TypeError, ValueError):
         return 0
     if 0 < number <= 5:
-        number *= 10
+        # Пятибалльные оценки приводим к общей шкале 0..100.
+        number *= 20
     return max(0, int(round(number)))
 
 
