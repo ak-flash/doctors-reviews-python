@@ -131,6 +131,16 @@ def normalize_review(raw: dict[str, Any], source: Platform | str) -> Review:
     )
 
 
+def detect_platform(url: str) -> Platform:
+    """Determine the source from the URL hostname."""
+    parsed = urlparse(str(url).strip())
+    host = (parsed.hostname or "").lower().rstrip(".")
+    for platform, config in SOURCE_CONFIGS.items():
+        if any(host == domain or host.endswith("." + domain) for domain in config.domains):
+            return platform
+    raise InvalidURLError("URL domain is not supported")
+
+
 def normalize_url(url: str, platform: Platform) -> str:
     if not isinstance(url, str) or len(url) > 2048:
         raise InvalidURLError("URL is missing or too long")

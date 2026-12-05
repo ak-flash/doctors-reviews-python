@@ -1,67 +1,74 @@
-<html>
+<!doctype html>
+<html lang="ru">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Doctors Reviews API</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <style>
-        body { font-family: Arial, sans-serif; margin: 10px 20px; }
-        code { background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }
-        .block { margin-bottom: 10px; }
-        .flex { display: flex; gap: 10px; margin: 20px; }
+        :root { color-scheme: light; font-family: Arial, sans-serif; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 16px; color: #202124; background: #f6f8fa; line-height: 1.5; }
+        main { width: min(100%, 960px); margin: 0 auto; }
+        section { margin: 16px 0; padding: 18px; background: #fff; border: 1px solid #dfe3e8; border-radius: 10px; }
+        h1 { margin: 0 0 12px; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+        h2 { margin: 0 0 10px; font-size: 1.2rem; }
+        p { margin: 8px 0; }
+        a { color: #0969da; overflow-wrap: anywhere; }
+        code { display: inline-block; max-width: 100%; padding: 2px 5px; background: #f0f2f4; border-radius: 4px; overflow-wrap: anywhere; }
+        .links, .modules { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px; }
+        ul { margin: 8px 0 0; padding-left: 22px; }
+        li { margin: 7px 0; }
+        .note { padding: 12px; background: #f6f8fa; border-left: 4px solid #0969da; }
+        @media (max-width: 600px) {
+            body { padding: 10px; font-size: 15px; }
+            section { padding: 14px; margin: 10px 0; border-radius: 8px; }
+            .links, .modules { display: grid; gap: 8px; }
+            ul { padding-left: 19px; }
+        }
     </style>
 </head>
 <body>
-    <h1>Get Doctors Reviews API</h1>
-    <div class="block">
-        <b>Описание:</b>
-        Сервис для сбора отзывов с медицинских платформ СберЗдоровье (https://docdoc.ru), ПроДокторов (https://prodoctorov.ru) и анализа их тональности (положительная, отрицательная) с помощью ИИ.<br>
-     
-        <div class="flex">
+<main>
+    <section>
+        <h1>Doctors Reviews API</h1>
+        <p>Сервис для сбора отзывов о врачах с платформ СберЗдоровье и ПроДокторов, а также анализа тональности отзывов с помощью ИИ.</p>
+        <div class="links">
             <a href="/docs">Документация OpenAPI</a>
-            <a href="https://github.com/ak-flash/doctors-reviews-python">Исходный код</a>
-            <div style="display: flex; gap: 10px; margin-left: 10px;">
-                Используемые модули:
-                <a href="https://fastapi.tiangolo.com" target="_blank">fastapi</a>
-                <a href="https://www.python-httpx.org" target="_blank">httpx</a>
-                <a href="https://camoufox.com" target="_blank">camoufox</a>
-            </div>
+            <a href="https://github.com/ak-flash/doctors-reviews-python" target="_blank" rel="noopener">Исходный код</a>
         </div>
-        
-        <div class="block">
-            <b>Доступные роуты:</b>
-            <ul>
-                <li><code>GET /api/v1/getReviews?url=...&platform=...&all_reviews=...</code> — получить отзывы</li>
-                <li><code>POST /api/v1/checkSentiment</code> — анализ сентиментальности отзыва (тональности: положительный, отрицательный) (JSON: <code>{"review": "текст"}</code>)</li>
-            </ul>
+    </section>
+
+    <section>
+        <h2>Получение отзывов</h2>
+        <p>Используйте <code>GET /api/v1/getReviews</code>. Платформа определяется автоматически по домену URL — параметр <code>platform</code> не требуется.</p>
+        <ul>
+            <li><code>docdoc.ru</code> и поддомены, <code>sberhealth.ru</code> и поддомены — СберЗдоровье.</li>
+            <li><code>prodoctorov.ru</code> и поддомены — ПроДокторов.</li>
+        </ul>
+        <p>Пример:</p>
+        <code>GET /api/v1/getReviews?url=https%3A%2F%2Fprodoctorov.ru%2Fmoskva%2Fvrach%2Fivanov_ivan%2F</code>
+        <p>Для получения всех отзывов добавьте <code>all_reviews=true</code>. Для отладки и просмотра исходной HTML-разметки добавьте <code>raw=true</code>.</p>
+    </section>
+
+    <section>
+        <h2>Доступные маршруты</h2>
+        <ul>
+            <li><code>GET /api/v1/getReviews</code> — получить отзывы.</li>
+            <li><code>POST /api/v1/checkSentiment</code> — определить тональность отзыва. JSON: <code>{"review":"текст"}</code>.</li>
+            <li><code>GET /health</code> — проверить работоспособность сервиса.</li>
+            <li><code>GET /metrics</code> — получить метрики.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2>Используемые технологии</h2>
+        <div class="modules">
+            <a href="https://fastapi.tiangolo.com" target="_blank" rel="noopener">FastAPI</a>
+            <a href="https://www.python-httpx.org" target="_blank" rel="noopener">HTTPX</a>
+            <a href="https://camoufox.com" target="_blank" rel="noopener">Camoufox</a>
         </div>
-        
-        <b>Параметры:</b>
-        <ul>
-            <li>
-                <b><code>platform</code></b> — поддерживаемые платформы:
-                <ul>
-                    <li><code>sberzdorovie</code> — СберЗдоровье (https://sberhealth.ru, https://docdoc.ru)</li>
-                    <li><code>prodoctorov</code> — ПроДокторов (https://prodoctorov.ru)</li>
-                </ul>
-            </li>
-            <li>
-                <b><code>url</code></b> — ссылка на страницу врача на выбранной платформе.<br>
-                <div style="padding: 5px;">
-                    Примеры:
-                </div>
-                <code>https://docdoc.ru/doctor/ivanov-ivan</code><br>
-                <code>https://prodoctorov.ru/moskva/vrach/ivanov_ivan/</code>
-            </li>
-        </ul>
-    </div>
-    <div class="block">
-        <b>Настройки анализ сентиментальности отзыва (дополнительно):</b>
-        <ul>
-            <li><b>AI_API_URL:</b> <code>{{AI_API_URL}}</code></li>
-            <li><b>AI_MODEL:</b> <code>{{AI_MODEL}}</code></li>
-            <li><b>AI_API_KEY:</b> <code>{{AI_API_KEY}}</code></li>
-        </ul>
-    </div>
-    
-    
+    </section>
+</main>
 </body>
-</html> 
+</html>

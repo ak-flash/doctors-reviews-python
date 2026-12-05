@@ -4,9 +4,9 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from collectors.base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, SourceHTTPError, normalize_rating, normalize_url
+from collectors.base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, SourceHTTPError, detect_platform, normalize_rating, normalize_url
 from collectors.http_client import HTTPClient
-from collectors.prodoctorov import ProdoctorovCollector
+from collectors.prodoctorov import ProdoctorovCollector, parse_prodoctorov_page
 from collectors.sberzdorovie import SberZdorovieCollector
 from collectors.sberzdorovie import parse_sber_page
 
@@ -18,6 +18,13 @@ async def noop_validator(url):
 @pytest.mark.parametrize(("value", "expected"), [("5", 100), ("4.5", 90), ({"value": 5}, 50), ({"value": 10, "label": "Отлично"}, 100), (None, 0)])
 def test_normalize_rating(value, expected):
     assert normalize_rating(value) == expected
+
+
+def test_detect_platform_from_url():
+    assert detect_platform("https://prodoctorov.ru/doctor/a") == Platform.PRODOCTOROV
+    assert detect_platform("https://ekb.docdoc.ru/doctor/a") == Platform.SBERZDOROVIE
+    with pytest.raises(Exception):
+        detect_platform("https://example.com/doctor/a")
 
 
 def test_normalize_url_whitelist():
@@ -39,32 +46,86 @@ async def test_sber_parser(mock_client):
     assert result.reviews[0].rating == 100
 
 
-@pytest.mark.asyncio
-async def test_prodoctorov_parser(mock_client, monkeypatch):
+def test_prodoctorov_parser():
     content = '<title>Отзывы врача</title><div class="b-review-card"><div itemprop="reviewBody" data="r1"></div><a class="b-review-card__author-link">Анна</a><div itemprop="datePublished" content="2025-01-02">2 января</div><div class="b-review-card__comment">Внимательный врач</div><meta itemprop="ratingValue" content="5"></div>'
-    transport = mock_client(lambda request: httpx.Response(200, text=content))
-    monkeypatch.setattr("collectors.prodoctorov.collect_with_browser", pytest.fail)
-    async with HTTPClient(("prodoctorov.ru",), client=transport, url_validator=noop_validator) as client:
-        result = await ProdoctorovCollector(client).collect("https://prodoctorov.ru/doctor/a")
+    result = parse_prodoctorov_page(content)
     assert result.title == "Отзывы врача"
     assert result.reviews[0].id == "r1"
     assert result.reviews[0].name == "Анна"
     assert result.reviews[0].message == "Внимательный врач"
+    assert result.reviews[0].date == "2025-01-02"
+    assert result.reviews[0].date_beauty == "2 января"
     assert result.reviews[0].rating == 100
 
 
+def test_prodoctorov_parser_supports_new_review_markup():
+    content = """
+    <title>Отзывы</title>
+    <article class="b-review-card">
+      <time itemprop="dateCreated" datetime="2025-02-03">3 февраля</time>
+      <div itemprop="reviewBody" id="review-2"></div>
+      <div class="b-review-card__comment">Хороший врач</div>
+      <meta itemprop="ratingValue" content="4.5">
+    </article>
+    """
+    review = parse_prodoctorov_page(content).reviews[0]
+    assert review.id == "review-2"
+    assert review.date == "2025-02-03"
+    assert review.date_beauty == "3 февраля"
+    assert review.rating == 90
+
+
+def test_prodoctorov_parser_current_markup():
+    content = """
+    <title>Отзывы</title>
+    <div class="b-review-card year2026 b-review-card_positive" data-review-id="7962956" data-year="2026">
+      <div class="b-review-card__aside">
+        <div class="b-review-card__author-link">Пациент +7 939 36XXXXX</div>
+        <div class="text-body-2 text-secondary--text mb-5"> 2 декабря в 17:20 </div>
+        <div class="review-card-tooltips__stars">
+          <span class="ui-icon-rating-star-filled rating--text"></span>
+          <span class="text-subtitle-2 text--text">5.0</span>
+          <span>Отлично</span>
+        </div>
+      </div>
+      <div class="b-review-card__body" data="17962956">
+        <div class="b-review-card__comments">
+          <div class="b-review-card__comment-wrapper">
+            <div class="b-review-card__comment-title">История пациента</div>
+            <div class="b-review-card__comment">Было неловко, но врач помогла.</div>
+          </div>
+          <div class="b-review-card__comment-wrapper">
+            <div class="b-review-card__comment-title">Понравилось</div>
+            <div class="b-review-card__comment">Внимательность и профессионализм.</div>
+          </div>
+        </div>
+        <div class="b-review-card__reply">
+          <div class="b-review-card__datetime b-review-card__datetime_reply">01 декабря 2026 в 16:06</div>
+        </div>
+      </div>
+    </div>
+    """
+    review = parse_prodoctorov_page(content).reviews[0]
+    assert review.id == "7962956"
+    assert review.name == "Пациент +7 939 36XXXXX"
+    assert review.date == "2026-12-02"
+    assert review.date_beauty == "2 декабря в 17:20"
+    assert review.rating == 100
+    assert review.message.startswith("История пациента: Было неловко")
+    assert "Понравилось: Внимательность и профессионализм." in review.message
+
+
 @pytest.mark.asyncio
-async def test_prodoctorov_browser_fallback(monkeypatch, mock_client):
-    transport = mock_client(lambda request: httpx.Response(200, text='<script src="https://servicepipe.tech/static/checkjs/x.js"></script>'))
+async def test_prodoctorov_always_uses_browser(monkeypatch, mock_client):
     expected = CollectorResult(title="Doctor")
     called = []
 
-    async def fallback(url, platform, all_reviews):
+    async def browser(url, platform, all_reviews):
         called.append((url, platform, all_reviews))
         return expected
 
-    monkeypatch.setattr("collectors.prodoctorov.collect_with_browser", fallback)
-    async with HTTPClient(("prodoctorov.ru",), client=transport, url_validator=noop_validator) as client:
+    monkeypatch.setattr("collectors.prodoctorov.collect_with_browser", browser)
+    async with HTTPClient(("prodoctorov.ru",), client=mock_client(lambda request: httpx.Response(500)), url_validator=noop_validator) as client:
         result = await ProdoctorovCollector(client).collect("https://prodoctorov.ru/doctor/a", True)
 
     assert result == expected

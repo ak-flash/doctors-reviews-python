@@ -5,10 +5,11 @@ usage() {
     cat <<'EOF'
 Использование: bash docker/deploy.sh [параметры]
 
-Собрать компактный Docker-образ, проверить его и запустить API через Compose.
+Обновить код из Git, собрать компактный Docker-образ, проверить его и запустить API через Compose.
 Перед запуском создайте и настройте .env по образцу .env.example.
 
 Параметры:
+  --skip-pull             Не обновлять код из Git перед сборкой.
   --no-cache              Пересобрать образ без кэша слоёв.
   --skip-smoke            Пропустить проверку образа без сети.
   --wait-timeout SECONDS  Таймаут ожидания готовности API (по умолчанию 300).
@@ -22,11 +23,16 @@ die() {
 }
 
 no_cache=false
+skip_pull=false
 skip_smoke=false
 wait_timeout=300
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --skip-pull)
+            skip_pull=true
+            shift
+            ;;
         --no-cache)
             no_cache=true
             shift
@@ -59,6 +65,24 @@ if [[ "${OSTYPE:-}" == msys* || "${OSTYPE:-}" == cygwin* ]]; then
 fi
 [[ -f "$project_dir/.env" ]] \
     || die "Создайте $project_dir/.env из .env.example и настройте ключи (README.md)."
+
+if [[ "$skip_pull" == false ]]; then
+    if [[ -d "$project_dir/.git" ]]; then
+        command -v git >/dev/null 2>&1 || die "Установите Git или запустите деплой с --skip-pull."
+        if [[ -n "$(git -C "$project_dir" status --porcelain --untracked-files=no)" ]]; then
+            die "В репозитории есть незакоммиченные изменения. Закоммитьте или отложите их, либо запустите с --skip-pull."
+        fi
+        upstream="$(git -C "$project_dir" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)" \
+            || die "У ветки нет upstream. Настройте его или запустите с --skip-pull."
+        printf 'Обновление кода из Git (%s)...\n' "$upstream"
+        git -C "$project_dir" fetch --prune
+        if ! git -C "$project_dir" merge --ff-only "$upstream"; then
+            die "Не удалось выполнить fast-forward до $upstream. Текущая версия не изменена."
+        fi
+    else
+        printf 'Каталог не является Git-репозиторием; обновление кода пропущено.\n'
+    fi
+fi
 if [[ "$skip_smoke" == false && ! -f "$project_dir/tests/docker_smoke.py" ]]; then
     die "Не найден tests/docker_smoke.py. Скачайте полный проект или используйте --skip-smoke."
 fi

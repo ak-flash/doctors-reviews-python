@@ -17,7 +17,7 @@ from app.cache import AsyncTTLCache
 from app.config import get_port
 from app.limiter import FixedWindowRateLimiter
 from app import security
-from collectors.base import CollectorError, InvalidURLError, Platform, SourceBlockedError
+from collectors.base import CollectorError, InvalidURLError, Platform, SourceBlockedError, detect_platform
 from collectors.browser import close_browser, collect_with_browser, stats as browser_stats
 from sentiment_service import check_batch_reviews_sentiment, check_review_sentiment
 
@@ -235,12 +235,20 @@ async def fetch(url: str, platform: Platform, all_reviews: bool = False, *, resp
 
 
 @app.get("/api/v1/getReviews")
-async def get_reviews(response: Response, url: str | None = None, platform: Platform | None = None, all_reviews: bool = False):
+async def get_reviews(
+    response: Response,
+    url: str | None = None,
+    all_reviews: bool = False,
+    raw: bool = False,
+):
     if not url:
         return JSONResponse(status_code=400, content={"error": "invalid_url", "details": "URL parameter missing"})
-    if not platform:
-        return JSONResponse(status_code=400, content={"error": "unsupported_platform", "details": "Platform parameter missing"})
     try:
+        platform = detect_platform(url)
+        if raw:
+            target = modify_url_for_platform(url, platform, all_reviews)
+            content = await collect_with_browser(target, platform, all_reviews, raw=True)
+            return HTMLResponse(content=content)
         return await fetch(url, platform, all_reviews, response=response)
     except InvalidURLError as error:
         return JSONResponse(status_code=400, content={"error": error.code, "details": str(error)})

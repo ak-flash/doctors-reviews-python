@@ -176,7 +176,7 @@ class CamoufoxClient:
 
         await page.route("**/*", guard)
 
-    async def collect(self, url: str, platform: Platform, all_reviews: bool = False) -> CollectorResult:
+    async def collect(self, url: str, platform: Platform, all_reviews: bool = False, raw: bool = False) -> CollectorResult | str:
         url = validate_url_shape(url, platform)
         await self.url_validator(url)
         started = time.perf_counter()
@@ -236,6 +236,8 @@ class CamoufoxClient:
                         raise ResponseTooLargeError("Browser response exceeds configured limit")
                     if failures:
                         raise failures[0]
+                    if raw:
+                        return content
                     if platform == Platform.SBERZDOROVIE:
                         from .sberzdorovie import _load_more_reviews, parse_sber_page
 
@@ -306,7 +308,7 @@ class _BrowserRequests:
         return httpx.Response(payload["status"], text=payload["content"], request=httpx.Request("GET", url))
 
 
-async def collect_with_browser(url: str, platform: Platform, all_reviews: bool = False) -> CollectorResult:
+async def collect_with_browser(url: str, platform: Platform, all_reviews: bool = False, raw: bool = False) -> CollectorResult | str:
     global _browser
     if _browser is None:
         mode = os.getenv("BROWSER_HEADLESS", "false").lower()
@@ -320,7 +322,7 @@ async def collect_with_browser(url: str, platform: Platform, all_reviews: bool =
             fingerprint_os=os.getenv("BROWSER_OS", "").strip().lower() or None,
         )
     stats["fallbacks"] += 1
-    return await _browser.collect(url, platform, all_reviews)
+    return await _browser.collect(url, platform, all_reviews, raw=raw)
 
 
 async def close_browser() -> None:
