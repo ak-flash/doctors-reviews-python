@@ -6,6 +6,7 @@ from enum import Enum
 from typing import Any
 from urllib.parse import urlparse
 import ipaddress
+import re
 
 from lxml import etree, html
 from pydantic import BaseModel, ConfigDict, Field
@@ -86,6 +87,47 @@ def normalize_text(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
+_RUSSIAN_MONTHS = {
+    "января": 1, "февраля": 2, "марта": 3, "апреля": 4,
+    "мая": 5, "июня": 6, "июля": 7, "августа": 8,
+    "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12,
+}
+_RUSSIAN_DATE_RE = re.compile(
+    r"^(\d{1,2})\s+([А-Яа-яЁё]+)(?:\s+(\d{4}))?(?:\s*г\.)?(?:\s+в\s+\d{1,2}:\d{2})?$"
+)
+
+
+def parse_russian_date(value: Any, default_year: int | str | None = None) -> str:
+    text = normalize_text(value)
+    match = _RUSSIAN_DATE_RE.match(text)
+    if not match:
+        return ""
+    month = _RUSSIAN_MONTHS.get(match.group(2).lower())
+    if month is None:
+        return ""
+    day = int(match.group(1))
+    year_text = match.group(3) or (str(default_year) if default_year else "")
+    if year_text.isdigit():
+        try:
+            return date(int(year_text), month, day).isoformat()
+        except ValueError:
+            return ""
+    # Sites omit the year for recent reviews. Assume the current year, and move
+    # to the previous year when that would place the review in the future.
+    today = date.today()
+    year = today.year
+    try:
+        parsed = date(year, month, day)
+    except ValueError:
+        return ""
+    if parsed > today:
+        try:
+            parsed = date(year - 1, month, day)
+        except ValueError:
+            return ""
+    return parsed.isoformat()
+
+
 def normalize_date(value: Any) -> str:
     text = normalize_text(value)
     if not text:
@@ -95,7 +137,9 @@ def normalize_date(value: Any) -> str:
             return parser(text.replace("Z", "+00:00")).date().isoformat()
         except (TypeError, ValueError):
             pass
-    return text
+    # Consumers expect the `date` field to be machine-readable (ISO 8601),
+    # never a localized string such as "11 ноября".
+    return parse_russian_date(text)
 
 
 def normalize_rating(value: Any) -> int:

@@ -4,7 +4,7 @@ import re
 
 from lxml import html
 
-from .base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, normalize_review
+from .base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, normalize_date, normalize_review, parse_russian_date
 from .browser import collect_with_browser
 from .http_client import HTTPClient
 
@@ -30,17 +30,8 @@ class ProdoctorovCollector:
         return await collect_with_browser(target, self.platform, all_reviews)
 
 
-_RUSSIAN_MONTHS = {
-    "января": "01", "февраля": "02", "марта": "03", "апреля": "04",
-    "мая": "05", "июня": "06", "июля": "07", "августа": "08",
-    "сентября": "09", "октября": "10", "ноября": "11", "декабря": "12",
-}
-
 # Current cards show only day and month ("2 декабря в 17:20"); the year lives in
 # data-year on the card, so the full date has to be assembled from both.
-_DATE_TEXT_RE = re.compile(
-    r"^(\d{1,2})\s+([А-Яа-яЁё]+)(?:\s+(\d{4}))?(?:\s+в\s+\d{1,2}:\d{2})?$"
-)
 _RATING_RE = re.compile(r"(\d+(?:[.,]\d+)?)")
 
 
@@ -81,12 +72,25 @@ def _card_year(card) -> str:
     return ""
 
 
+def _parse_visible_date(visible: str, card) -> str:
+    return parse_russian_date(visible, default_year=_card_year(card) or None)
+
+
 def _extract_date(card, node) -> tuple[str, str]:
+    fallback_beauty = ""
     if node is not None:
-        value = _itemprop_value(node)
         visible = _text(node)
-        if value:
-            return value, visible
+        for attribute in ("content", "datetime", "value", "data-value", "data-rating", "aria-label"):
+            raw = node.get(attribute)
+            if raw:
+                parsed = normalize_date(raw)
+                if parsed:
+                    return parsed, visible
+        parsed = _parse_visible_date(visible, card)
+        if parsed:
+            return parsed, visible
+        if visible:
+            fallback_beauty = visible
     aside = card.xpath(f".//*[{_class_contains('b-review-card__aside')}]")
     scope = aside[0] if aside else card
     for candidate in scope.xpath(".//*[self::div or self::span or self::time]"):
@@ -97,24 +101,16 @@ def _extract_date(card, node) -> tuple[str, str]:
         visible = _text(candidate)
         if not visible or len(visible) > 40:
             continue
-        match = _DATE_TEXT_RE.match(visible)
-        if not match:
-            continue
-        month = match.group(2).lower()
-        if month not in _RUSSIAN_MONTHS:
-            continue
-        year = match.group(3) or _card_year(card)
-        if year:
-            return f"{int(year):04d}-{_RUSSIAN_MONTHS[month]}-{int(match.group(1)):02d}", visible
-        return visible, visible
+        parsed = _parse_visible_date(visible, card)
+        if parsed:
+            return parsed, visible
     # Older markup kept the date in an element with "date" in its class.
     for candidate in card.xpath('.//*[contains(@class, "date") or contains(@class, "b-review-card__date")]'):
         visible = _text(candidate)
-        match = re.search(r"(\d{1,2})\s+([А-Яа-яЁё]+)\s+(\d{4})", visible)
-        if match and match.group(2).lower() in _RUSSIAN_MONTHS:
-            day, month, year = match.groups()
-            return f"{year}-{_RUSSIAN_MONTHS[month.lower()]}-{int(day):02d}", visible
-    return "", ""
+        parsed = parse_russian_date(visible)
+        if parsed:
+            return parsed, visible
+    return "", fallback_beauty
 
 
 def _extract_rating(card) -> str:
@@ -176,8 +172,7 @@ def parse_prodoctorov_page(content: str, all_reviews: bool = False) -> Collector
         )
         published = _first(card.xpath(".//header//time"))
         if published is not None:
-            created_date = _itemprop_value(published)
-            created_beauty = _text(published)
+            created_date, created_beauty = _extract_date(card, published)
         else:
             created_date, created_beauty = _extract_date(card, _first_itemprop(card, "dateCreated", "datePublished"))
         parts = card.xpath('.//*[@data-qa="doctor_review_part"]//p[contains(@class, "doctor-review-card__text")]')

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from collectors.base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, SourceHTTPError, detect_platform, normalize_rating, normalize_url
+from collectors.base import CollectorResult, EmptyResponseError, Platform, SourceBlockedError, SourceHTTPError, detect_platform, normalize_date, normalize_rating, normalize_url
 from collectors.http_client import HTTPClient
 from collectors.prodoctorov import ProdoctorovCollector, parse_prodoctorov_page
 from collectors.sberzdorovie import SberZdorovieCollector
@@ -73,6 +73,44 @@ def test_prodoctorov_parser_supports_new_review_markup():
     assert review.date == "2025-02-03"
     assert review.date_beauty == "3 февраля"
     assert review.rating == 90
+
+
+def test_prodoctorov_parser_header_date_without_year_uses_card_year():
+    content = """
+    <title>Отзывы</title>
+    <article class="b-review-card" data-year="2026">
+      <header><time itemprop="dateCreated">11 ноября</time></header>
+      <div itemprop="reviewBody" id="review-3"></div>
+      <div class="b-review-card__comment">Хороший врач</div>
+      <meta itemprop="ratingValue" content="5">
+    </article>
+    """
+    review = parse_prodoctorov_page(content).reviews[0]
+    assert review.date == "2026-11-11"
+    assert review.date_beauty == "11 ноября"
+
+
+def test_prodoctorov_parser_localized_date_without_year_is_converted_to_iso():
+    content = """
+    <title>Отзывы</title>
+    <article class="b-review-card">
+      <header><time itemprop="dateCreated">11 ноября</time></header>
+      <div itemprop="reviewBody" id="review-4"></div>
+      <div class="b-review-card__comment">Хороший врач</div>
+      <meta itemprop="ratingValue" content="5">
+    </article>
+    """
+    review = parse_prodoctorov_page(content).reviews[0]
+    assert review.date.endswith("-11-11")
+    assert len(review.date) == 10
+    assert review.date != "11 ноября"
+    assert review.date_beauty == "11 ноября"
+
+
+def test_normalize_date_converts_russian_date():
+    assert normalize_date("11 ноября 2025") == "2025-11-11"
+    assert normalize_date("11 ноября 2025 в 17:20") == "2025-11-11"
+    assert normalize_date("11 ноября").endswith("-11-11")
 
 
 def test_prodoctorov_parser_current_markup():
